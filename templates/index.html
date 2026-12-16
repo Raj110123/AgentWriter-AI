@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Research, plan, and publish technical stories with AgentWriter.">
+    <meta name="theme-color" content="#ffffff">
+    <title>{{ page_title }}</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Lora:wght@400;500;600;700&display=swap"
+        rel="stylesheet"
+    >
+    <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github.min.css"
+    >
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', path='css/style.css') }}?v=7"
+    >
+</head>
+
+<body>
+    <header class="topbar">
+        <a class="wordmark" href="/" aria-label="AgentWriter home">AgentWriter</a>
+
+        <nav class="topbar-actions" aria-label="Story actions">
+            <span class="service-status">
+                <span id="healthDot" class="health-dot"></span>
+                <span id="healthText">Checking service</span>
+            </span>
+            <button
+                id="pipelineToggle"
+                class="pill pill-outline pipeline-toggle"
+                type="button"
+                aria-label="Hide Pipeline"
+                hidden
+            >
+                <span id="pipelineToggleLabel">Hide Pipeline</span>
+            </button>
+            <button
+                id="newStoryButton"
+                class="pill pill-outline"
+                type="button"
+                aria-label="New Story"
+            >
+                <span class="desktop-action-label">New Story</span>
+                <span class="mobile-action-label">New</span>
+            </button>
+            <button id="stopButton" class="pill pill-outline" type="button" hidden>
+                Stop
+            </button>
+            <a
+                id="downloadButton"
+                class="pill pill-primary"
+                href="#"
+                aria-label="Download Markdown"
+                aria-disabled="true"
+                hidden
+            >
+                <span class="desktop-action-label">Download .md</span>
+                <span class="mobile-action-label">Download</span>
+            </a>
+            <button
+                id="copyButton"
+                class="pill pill-outline"
+                type="button"
+                aria-label="Copy Markdown"
+                hidden
+            >
+                <span class="desktop-action-label">Copy Markdown</span>
+                <span class="mobile-action-label">Copy</span>
+            </button>
+        </nav>
+    </header>
+
+    <main>
+        <section id="composer" class="composer reading-column">
+            <p class="eyebrow">A clear page for your next idea</p>
+            <h1>Tell your story</h1>
+            <p class="composer-intro">Enter a technical topic and let’s make it worth reading.</p>
+
+            <form id="runForm">
+                <label class="sr-only" for="topicInput">Technical story topic</label>
+                <textarea
+                    id="topicInput"
+                    name="topic"
+                    rows="1"
+                    maxlength="1000"
+                    required
+                    placeholder="Enter a technical topic..."
+                ></textarea>
+
+                <div class="composer-actions">
+                    <p class="composer-hint">A specific question or idea works best.</p>
+                    <button id="runButton" class="pill pill-primary generate-button" type="submit">
+                        Generate Story
+                    </button>
+                </div>
+            </form>
+
+            <div class="sample-topics" aria-label="Sample topics">
+                <span>Try a topic</span>
+                <button type="button" data-topic="How LangGraph subgraphs coordinate multi-agent workflows">
+                    LangGraph subgraphs
+                </button>
+                <button type="button" data-topic="Designing a production-ready RAG system with PostgreSQL">
+                    Production RAG
+                </button>
+                <button type="button" data-topic="Practical ways to evaluate AI agents">
+                    Evaluating AI agents
+                </button>
+                <button type="button" data-topic="How to reduce context switching in software teams">
+                    Focus at work
+                </button>
+            </div>
+        </section>
+
+        <button
+            id="drawerBackdrop"
+            class="drawer-backdrop"
+            type="button"
+            aria-label="Close agent pipeline"
+            hidden
+        ></button>
+
+        <div id="workbench" class="workbench" hidden>
+            <aside id="studioPanel" class="studio-panel" aria-label="Agent orchestration and plan">
+                <div class="studio-heading">
+                    <div>
+                        <p class="studio-eyebrow">LangGraph studio</p>
+                        <h2>Agent Orchestration &amp; Plan</h2>
+                    </div>
+                    <span id="runStatusBadge" class="run-status-badge">Ready</span>
+                </div>
+
+                <div class="studio-progress">
+                    <div class="studio-progress-copy">
+                        <span id="overallStatus">Waiting for a story</span>
+                        <span id="overallElapsed" class="mono">0.0s</span>
+                    </div>
+                    <div class="studio-progress-track">
+                        <span id="overallProgress"></span>
+                    </div>
+                </div>
+
+                <section class="studio-section pipeline-section">
+                    <div class="section-heading">
+                        <div>
+                            <p class="section-kicker">Live execution</p>
+                            <h3>Agent graph</h3>
+                        </div>
+                        <span class="live-indicator"><span class="live-dot"></span> Live</span>
+                    </div>
+
+                    <div id="agentGraph" class="agent-graph">
+                        <article class="agent-node" data-agent="router">
+                            <div class="agent-node-heading">
+                                <div>
+                                    <span class="agent-index">01 / ROUTE</span>
+                                    <h4>Router Agent</h4>
+                                </div>
+                                <span id="routerStatus" class="agent-state">Idle</span>
+                            </div>
+                            <div class="agent-node-meta">
+                                <span id="routerDetail">Waiting to classify the topic</span>
+                                <span id="routerElapsed" class="agent-timer mono">—</span>
+                            </div>
+                            <div class="node-extra">
+                                <span id="routeModeBadge" class="mode-pill" hidden></span>
+                                <details id="queryDetails" class="studio-accordion" hidden>
+                                    <summary id="querySummary">Search queries</summary>
+                                    <ul id="queryList" class="query-chips"></ul>
+                                </details>
+                            </div>
+                        </article>
+
+                        <div id="routeResearchConnector" class="graph-connector" aria-hidden="true"></div>
+                        <div id="skipResearchConnector" class="skip-connector" hidden>
+                            <span>Direct route → Orchestrator · research skipped</span>
+                        </div>
+
+                        <article class="agent-node" data-agent="research">
+                            <div class="agent-node-heading">
+                                <div>
+                                    <span class="agent-index">02 / GROUND</span>
+                                    <h4>Research Agent <small>(Tavily)</small></h4>
+                                </div>
+                                <span id="researchStatus" class="agent-state">Idle</span>
+                            </div>
+                            <div class="agent-node-meta">
+                                <span id="researchDetail">Waiting for routing decision</span>
+                                <span id="researchElapsed" class="agent-timer mono">—</span>
+                            </div>
+                            <div class="node-extra">
+                                <span id="sourceCountBadge" class="count-badge" hidden></span>
+                                <details id="sourceDetails" class="studio-accordion" hidden>
+                                    <summary id="sourceSummary">Verified sources</summary>
+                                    <ul id="sourceList" class="source-list"></ul>
+                                </details>
+                            </div>
+                        </article>
+
+                        <div id="researchOrchestratorConnector" class="graph-connector" aria-hidden="true"></div>
+
+                        <article class="agent-node" data-agent="orchestrator">
+                            <div class="agent-node-heading">
+                                <div>
+                                    <span class="agent-index">03 / PLAN</span>
+                                    <h4>Orchestrator Agent</h4>
+                                </div>
+                                <span id="orchestratorStatus" class="agent-state">Idle</span>
+                            </div>
+                            <div class="agent-node-meta">
+                                <span id="orchestratorDetail">Waiting to shape the blueprint</span>
+                                <span id="orchestratorElapsed" class="agent-timer mono">—</span>
+                            </div>
+                        </article>
+
+                        <div id="orchestratorWorkersConnector" class="graph-connector" aria-hidden="true"></div>
+
+                        <article class="agent-node" data-agent="workers">
+                            <div class="agent-node-heading">
+                                <div>
+                                    <span class="agent-index">04 / WRITE</span>
+                                    <h4>Parallel Section Workers</h4>
+                                </div>
+                                <span id="workersStatus" class="agent-state">Idle</span>
+                            </div>
+                            <div class="worker-summary">
+                                <span id="workerCount" class="count-badge">0 Parallel Workers</span>
+                                <span id="workerProgressLabel" class="mono">0/0 Complete</span>
+                            </div>
+                            <div class="worker-progress-track">
+                                <span id="workerProgress"></span>
+                            </div>
+                            <div id="workerList" class="worker-list">
+                                <span class="worker-empty">Workers appear after planning.</span>
+                            </div>
+                            <div class="agent-node-meta">
+                                <span id="workersDetail">Waiting for the article plan</span>
+                                <span id="workersElapsed" class="agent-timer mono">—</span>
+                            </div>
+                        </article>
+
+                        <div id="workersReducerConnector" class="graph-connector" aria-hidden="true"></div>
+
+                        <article class="agent-node" data-agent="reducer">
+                            <div class="agent-node-heading">
+                                <div>
+                                    <span class="agent-index">05 / ASSEMBLE</span>
+                                    <h4>Reducer &amp; Visual Illustrator</h4>
+                                </div>
+                                <span id="reducerStatus" class="agent-state">Idle</span>
+                            </div>
+                            <div class="agent-node-meta">
+                                <span id="reducerDetail">Waiting to assemble sections</span>
+                                <span id="reducerElapsed" class="agent-timer mono">—</span>
+                            </div>
+                            <ol class="subgraph-steps" aria-label="Reducer subgraph steps">
+                                <li data-substage="merge_content">
+                                    <span class="step-dot"></span>
+                                    <span>Merge content</span>
+                                    <span class="step-state">Waiting</span>
+                                </li>
+                                <li data-substage="decide_images">
+                                    <span class="step-dot"></span>
+                                    <span>Decide visuals</span>
+                                    <span class="step-state">Waiting</span>
+                                </li>
+                                <li data-substage="generate_images">
+                                    <span class="step-dot"></span>
+                                    <span>Generate &amp; place</span>
+                                    <span class="step-state">Waiting</span>
+                                </li>
+                            </ol>
+                            <div id="visualGallery" class="visual-gallery" hidden>
+                                <div class="visual-gallery-heading">
+                                    <span>Visuals</span>
+                                    <span id="visualCount" class="mono"></span>
+                                </div>
+                                <div id="visualCards" class="visual-cards"></div>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+
+                <section class="studio-section blueprint-section">
+                    <div class="section-heading blueprint-heading">
+                        <div>
+                            <p class="section-kicker">Editorial blueprint</p>
+                            <h3>Article plan</h3>
+                        </div>
+                        <span id="planTaskCount" class="count-badge">0 tasks</span>
+                    </div>
+                    <div id="planMetadata" class="plan-metadata" hidden></div>
+                    <div id="taskCards" class="task-cards">
+                        <p id="planEmpty" class="plan-empty">The orchestrator’s plan will appear here.</p>
+                    </div>
+                </section>
+            </aside>
+
+            <section id="story" class="story" hidden>
+                <p id="storyKicker" class="story-kicker">Live draft</p>
+                <div class="story-meta">
+                    <span id="readingTime">1 min read</span>
+                    <span class="meta-separator" aria-hidden="true">·</span>
+                    <time id="storyDate"></time>
+                    <span id="modeTag" class="mode-tag" hidden></span>
+                </div>
+                <article id="articleContent" class="prose"></article>
+            </section>
+        </div>
+
+        <section id="errorBanner" class="error-banner reading-column" role="alert" hidden>
+            <div>
+                <strong>We couldn’t finish this story.</strong>
+                <p id="errorText">Something interrupted the draft. Please try again.</p>
+            </div>
+            <button id="retryButton" class="pill pill-outline" type="button">
+                Try Again
+            </button>
+        </section>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+    <script src="{{ url_for('static', path='js/app.js') }}?v=7" defer></script>
+</body>
+</html>
